@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Rain (Canvas Final)</title>
+
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+  background: black;
+  cursor: crosshair;
+}
+canvas {
+  display: block;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="rainCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById("rainCanvas");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+/* ===== STATE ===== */
+let density = 120;   // calm default
+let speed = 3;
+
+/* 🎨 Colors */
+const colors = ["#ffffff","#00e5ff","#ff6ec7","#ffd166","#7cffcb"];
+let colorIndex = 0;
+let rainColor = colors[colorIndex];
+
+/* ===== DROPS ===== */
+let drops = [];
+let splashes = [];
+
+function initRain() {
+  for (let i = 0; i < density; i++) {
+    drops.push(createDrop());
+  }
+}
+
+function createDrop() {
+  return {
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    length: (Math.random() * 10 + 10) * 0.75, // ✅ 75% size
+    velocity: Math.random() * 2 + 2
+  };
+}
+
+initRain();
+
+/* ===== SPLASH PARTICLE ===== */
+function createSplash(x, y) {
+  for (let i = 0; i < 4; i++) {
+    splashes.push({
+      x: x,
+      y: y,
+      dx: (Math.random() - 0.5) * 2,
+      dy: Math.random() * -2,
+      life: 20
+    });
+  }
+}
+
+/* ===== ANIMATION ===== */
+function animate() {
+  ctx.fillStyle = "rgba(0,0,0,0.15)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = rainColor;
+  ctx.fillStyle = rainColor;
+  ctx.lineWidth = 1;
+
+  /* DROPS */
+  for (let i = 0; i < drops.length; i++) {
+    let d = drops[i];
+
+    ctx.beginPath();
+    ctx.moveTo(d.x, d.y);
+    ctx.lineTo(d.x, d.y + d.length);
+    ctx.stroke();
+
+    d.y += d.velocity * (speed / 4);
+
+    if (d.y > canvas.height) {
+      createSplash(d.x, canvas.height); // 💧 splash here
+
+      d.y = -20;
+      d.x = Math.random() * canvas.width;
+    }
+  }
+
+  /* SPLASHES */
+  for (let i = splashes.length - 1; i >= 0; i--) {
+    let s = splashes[i];
+
+    ctx.fillRect(s.x, s.y, 2, 2);
+
+    s.x += s.dx;
+    s.y += s.dy;
+    s.dy += 0.1; // gravity
+    s.life--;
+
+    if (s.life <= 0) {
+      splashes.splice(i, 1);
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+
+/* ===== GESTURE CONTROL ===== */
+let isDragging = false;
+let lastX = 0;
+let lastY = 0;
+
+document.addEventListener("mousedown", (e) => {
+  isDragging = true;
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+
+document.addEventListener("mouseup", () => {
+  isDragging = false;
+});
+
+document.addEventListener("mousemove", (e) => {
+  if (!isDragging) return;
+
+  let dx = e.clientX - lastX;
+  let dy = e.clientY - lastY;
+
+  lastX = e.clientX;
+  lastY = e.clientY;
+
+  /* Density */
+  density += dx * 0.5;
+  density = Math.max(20, Math.min(1000, density));
+
+  /* Speed */
+  speed += dy * 0.05;
+  speed = Math.max(1, Math.min(20, speed));
+
+  /* Smooth adjust drop count */
+  let target = Math.floor(density);
+
+  if (drops.length < target) {
+    for (let i = drops.length; i < target; i++) {
+      drops.push(createDrop());
+    }
+  } else if (drops.length > target) {
+    drops.splice(target);
+  }
+});
+
+/* ===== COLOR CHANGE ===== */
+document.addEventListener("dblclick", () => {
+  colorIndex = (colorIndex + 1) % colors.length;
+  rainColor = colors[colorIndex];
+});
+
+/* Resize */
+window.addEventListener("resize", () => {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+});
+
+/* START */
+animate();
+</script>
+
+</body>
+</html>
