@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Rain (Canvas Final)</title>
+<title>Rain (Mobile + PC Fixed)</title>
 
 <style>
 body {
@@ -10,6 +10,7 @@ body {
   overflow: hidden;
   background: black;
   cursor: crosshair;
+  touch-action: none; /* 🔥 disables default gestures */
 }
 canvas {
   display: block;
@@ -29,7 +30,7 @@ canvas.width = window.innerWidth;
 canvas.height = window.innerHeight;
 
 /* ===== STATE ===== */
-let density = 120;   // calm default
+let density = 120;
 let speed = 3;
 
 /* 🎨 Colors */
@@ -42,6 +43,7 @@ let drops = [];
 let splashes = [];
 
 function initRain() {
+  drops = [];
   for (let i = 0; i < density; i++) {
     drops.push(createDrop());
   }
@@ -51,14 +53,14 @@ function createDrop() {
   return {
     x: Math.random() * canvas.width,
     y: Math.random() * canvas.height,
-    length: (Math.random() * 10 + 10) * 0.75, // ✅ 75% size
+    length: (Math.random() * 10 + 10) * 0.75,
     velocity: Math.random() * 2 + 2
   };
 }
 
 initRain();
 
-/* ===== SPLASH PARTICLE ===== */
+/* ===== SPLASH ===== */
 function createSplash(x, y) {
   for (let i = 0; i < 4; i++) {
     splashes.push({
@@ -78,7 +80,6 @@ function animate() {
 
   ctx.strokeStyle = rainColor;
   ctx.fillStyle = rainColor;
-  ctx.lineWidth = 1;
 
   /* DROPS */
   for (let i = 0; i < drops.length; i++) {
@@ -92,8 +93,7 @@ function animate() {
     d.y += d.velocity * (speed / 4);
 
     if (d.y > canvas.height) {
-      createSplash(d.x, canvas.height); // 💧 splash here
-
+      createSplash(d.x, canvas.height);
       d.y = -20;
       d.x = Math.random() * canvas.width;
     }
@@ -107,7 +107,7 @@ function animate() {
 
     s.x += s.dx;
     s.y += s.dy;
-    s.dy += 0.1; // gravity
+    s.dy += 0.1;
     s.life--;
 
     if (s.life <= 0) {
@@ -118,29 +118,29 @@ function animate() {
   requestAnimationFrame(animate);
 }
 
-/* ===== GESTURE CONTROL ===== */
+/* ===== GESTURE CONTROL (UNIFIED) ===== */
 let isDragging = false;
 let lastX = 0;
 let lastY = 0;
 
-document.addEventListener("mousedown", (e) => {
+function startDrag(x, y) {
   isDragging = true;
-  lastX = e.clientX;
-  lastY = e.clientY;
-});
+  lastX = x;
+  lastY = y;
+}
 
-document.addEventListener("mouseup", () => {
+function endDrag() {
   isDragging = false;
-});
+}
 
-document.addEventListener("mousemove", (e) => {
+function moveDrag(x, y) {
   if (!isDragging) return;
 
-  let dx = e.clientX - lastX;
-  let dy = e.clientY - lastY;
+  let dx = x - lastX;
+  let dy = y - lastY;
 
-  lastX = e.clientX;
-  lastY = e.clientY;
+  lastX = x;
+  lastY = y;
 
   /* Density */
   density += dx * 0.5;
@@ -150,7 +150,7 @@ document.addEventListener("mousemove", (e) => {
   speed += dy * 0.05;
   speed = Math.max(1, Math.min(20, speed));
 
-  /* Smooth adjust drop count */
+  /* Adjust drops */
   let target = Math.floor(density);
 
   if (drops.length < target) {
@@ -160,7 +160,26 @@ document.addEventListener("mousemove", (e) => {
   } else if (drops.length > target) {
     drops.splice(target);
   }
-});
+}
+
+/* ===== MOUSE EVENTS ===== */
+document.addEventListener("mousedown", (e) => startDrag(e.clientX, e.clientY));
+document.addEventListener("mouseup", endDrag);
+document.addEventListener("mousemove", (e) => moveDrag(e.clientX, e.clientY));
+
+/* ===== TOUCH EVENTS ===== */
+document.addEventListener("touchstart", (e) => {
+  const t = e.touches[0];
+  startDrag(t.clientX, t.clientY);
+}, { passive: false });
+
+document.addEventListener("touchend", endDrag);
+
+document.addEventListener("touchmove", (e) => {
+  const t = e.touches[0];
+  moveDrag(t.clientX, t.clientY);
+  e.preventDefault(); // 🔥 prevents scroll
+}, { passive: false });
 
 /* ===== COLOR CHANGE ===== */
 document.addEventListener("dblclick", () => {
@@ -168,10 +187,22 @@ document.addEventListener("dblclick", () => {
   rainColor = colors[colorIndex];
 });
 
-/* Resize */
+/* Mobile double tap */
+let lastTap = 0;
+document.addEventListener("touchend", () => {
+  let now = Date.now();
+  if (now - lastTap < 300) {
+    colorIndex = (colorIndex + 1) % colors.length;
+    rainColor = colors[colorIndex];
+  }
+  lastTap = now;
+});
+
+/* ===== RESIZE ===== */
 window.addEventListener("resize", () => {
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
+  initRain();
 });
 
 /* START */
